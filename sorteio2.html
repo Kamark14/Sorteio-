@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteio+ | Roleta Numérica</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin:0; padding:0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif;}
+        body { background: #eef2ff; padding: 1.8rem; }
+        .container { max-width: 1200px; margin:0 auto; }
+        .back-home { background: white; border-radius: 40px; padding: 10px 20px; text-decoration: none; display: inline-block; margin-bottom: 20px; font-weight: 600; color: #0369a1;}
+        .painel { background: white; border-radius: 48px; padding: 2rem; box-shadow: 0 8px 25px rgba(0,0,0,0.05); text-align: center;}
+        .display-numero { font-size: 6rem; font-weight: 800; background: #0f172a; color: #38bdf8; padding: 1rem; border-radius: 48px; margin: 20px 0; letter-spacing: 6px; font-family: monospace; box-shadow: inset 0 0 8px #0002, 0 12px 18px -8px black;}
+        .intervalo-box { display: flex; gap: 20px; justify-content: center; margin: 20px 0; flex-wrap: wrap;}
+        .intervalo-box input { padding: 12px; border-radius: 60px; border: 1px solid #cbd5e1; font-size: 1.2rem; width: 130px; text-align: center;}
+        button { background: #0ea5e9; color: white; border: none; padding: 12px 28px; border-radius: 60px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.2s;}
+        button:active { transform: scale(0.96);}
+        .historico { margin-top: 30px; background: white; border-radius: 32px; padding: 1.2rem;}
+        .historico-list { list-style: none; max-height: 200px; overflow-y: auto; }
+        .historico-list li { background: #f0f4fe; margin: 8px 0; padding: 10px; border-radius: 50px; border-left: 6px solid #0ea5e9;}
+        .modal { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; visibility: hidden; opacity: 0; transition: 0.2s; z-index: 200;}
+        .modal.active { visibility: visible; opacity: 1;}
+        .modal-content { background: #0f172a; color: white; padding: 2rem; border-radius: 48px; text-align: center; animation: pulse 0.45s;}
+        @keyframes pulse { 0% { transform: scale(0.7); } 100% { transform: scale(1);}}
+        .number-winner { font-size: 4rem; background: gold; color: black; padding: 10px 25px; border-radius: 60px;}
+    </style>
+</head>
+<body>
+<div class="container">
+    <a href="index.html" class="back-home"><i class="fas fa-home"></i> Página inicial</a>
+    <div class="painel">
+        <h2><i class="fas fa-dice-d6"></i> Roleta Numérica Cassino</h2>
+        <div class="intervalo-box">
+            <label>De: <input type="number" id="minNum" value="1"></label>
+            <label>Até: <input type="number" id="maxNum" value="100"></label>
+            <button id="definirIntervaloBtn"><i class="fas fa-check"></i> Definir</button>
+        </div>
+        <div id="numeroDisplay" class="display-numero">0</div>
+        <button id="girarNumerosBtn"><i class="fas fa-sync-alt"></i> GIRAR NÚMEROS</button>
+    </div>
+    <div class="historico">
+        <h3><i class="fas fa-list-ol"></i> Histórico de números sorteados</h3>
+        <ul id="historicoNumeros" class="historico-list"></ul>
+    </div>
+</div>
+<div id="modalNumero" class="modal"><div class="modal-content"><i class="fas fa-chart-line" style="font-size: 3rem;"></i><h2>NÚMERO CAMPEÃO</h2><div id="modalNumeroValue" class="number-winner">--</div><button onclick="fecharModalNumero()" style="margin-top: 16px; background:#3b82f6;">Fechar</button></div></div>
+<script>
+    let minAtual = 1, maxAtual = 100;
+    let intervaloAnim;
+    let girandoNumeros = false;
+    const display = document.getElementById('numeroDisplay');
+    const historicoUl = document.getElementById('historicoNumeros');
+    
+    function atualizarHistorico(numero) {
+        let hist = JSON.parse(localStorage.getItem('historicoNumeros') || '[]');
+        hist.unshift({num: numero, data: new Date().toLocaleTimeString()});
+        if(hist.length > 12) hist.pop();
+        localStorage.setItem('historicoNumeros', JSON.stringify(hist));
+        renderHistorico();
+    }
+    function renderHistorico() {
+        let hist = JSON.parse(localStorage.getItem('historicoNumeros') || '[]');
+        historicoUl.innerHTML = '';
+        hist.forEach(h => {
+            let li = document.createElement('li');
+            li.innerHTML = `<span><i class="fas fa-hashtag"></i> ${h.num}</span><span>${h.data}</span>`;
+            historicoUl.appendChild(li);
+        });
+    }
+    function pararGiroNumero() {
+        if(!girandoNumeros) return;
+        clearInterval(intervaloAnim);
+        girandoNumeros = false;
+        let valorFinal = parseInt(display.innerText);
+        let winner = valorFinal;
+        document.getElementById('modalNumeroValue').innerText = winner;
+        document.getElementById('modalNumero').classList.add('active');
+        atualizarHistorico(winner);
+    }
+    function girarNumeros() {
+        if(girandoNumeros) return;
+        if(minAtual >= maxAtual) { alert("O valor inicial deve ser menor que o final"); return; }
+        girandoNumeros = true;
+        intervaloAnim = setInterval(() => {
+            let random = Math.floor(Math.random() * (maxAtual - minAtual + 1)) + minAtual;
+            display.innerText = random;
+        }, 60);
+        setTimeout(() => { pararGiroNumero(); }, 1800 + Math.random() * 400);
+    }
+    document.getElementById('definirIntervaloBtn').addEventListener('click', () => {
+        let novoMin = parseInt(document.getElementById('minNum').value);
+        let novoMax = parseInt(document.getElementById('maxNum').value);
+        if(isNaN(novoMin) || isNaN(novoMax) || novoMin >= novoMax) {
+            alert("Intervalo inválido! Mínimo menor que máximo.");
+            return;
+        }
+        minAtual = novoMin;
+        maxAtual = novoMax;
+        display.innerText = minAtual;
+    });
+    document.getElementById('girarNumerosBtn').addEventListener('click', girarNumeros);
+    window.fecharModalNumero = () => { document.getElementById('modalNumero').classList.remove('active'); };
+    renderHistorico();
+    display.innerText = minAtual;
+</script>
+</body>
+</html>
