@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteio+ | Roleta de Nomes</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        body {
+            background: #f4f7fc;
+            padding: 1.8rem;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 60px;
+            text-decoration: none;
+            color: #4b5563;
+            font-weight: 600;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: 0.2s;
+        }
+        .back-home:hover { background: #f1f5f9; transform: translateX(-3px);}
+        .sorteio-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+        }
+        /* Roleta lado esquerdo */
+        .roleta-area {
+            flex: 1.2;
+            min-width: 280px;
+            background: white;
+            border-radius: 44px;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.1);
+            padding: 2rem 1.5rem;
+            text-align: center;
+        }
+        canvas {
+            width: 100%;
+            max-width: 380px;
+            margin: 0 auto;
+            display: block;
+            background: #fff0e6;
+            border-radius: 50%;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+        }
+        .btn-girar {
+            background: linear-gradient(95deg, #8b5cf6, #a855f7);
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            border-radius: 80px;
+            margin-top: 25px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 8px 14px rgba(139,92,246,0.3);
+        }
+        .btn-girar:active { transform: scale(0.96);}
+        /* formulário lado direito */
+        .form-area {
+            flex: 0.9;
+            min-width: 280px;
+            background: white;
+            border-radius: 40px;
+            padding: 1.8rem;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.08);
+        }
+        .form-group textarea {
+            width: 100%;
+            padding: 14px;
+            border-radius: 28px;
+            border: 1px solid #e2e8f0;
+            font-size: 1rem;
+            resize: vertical;
+            margin: 10px 0;
+        }
+        .btn-add {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            cursor: pointer;
+        }
+        .lista-nomes {
+            background: #f8fafc;
+            border-radius: 28px;
+            padding: 12px;
+            max-height: 180px;
+            overflow-y: auto;
+            margin: 1rem 0;
+        }
+        .badge-nome {
+            display: inline-block;
+            background: #e9e4ff;
+            margin: 4px;
+            padding: 6px 12px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            color: #4c1d95;
+        }
+        .historico {
+            margin-top: 30px;
+            background: white;
+            border-radius: 32px;
+            padding: 1.2rem;
+        }
+        .historico h3 i { margin-right: 8px; color: #8b5cf6;}
+        .historico-list {
+            list-style: none;
+            margin-top: 10px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        .historico-list li {
+            background: #f1f5f9;
+            margin: 8px 0;
+            padding: 12px;
+            border-radius: 50px;
+            display: flex;
+            justify-content: space-between;
+            border-left: 5px solid #8b5cf6;
+        }
+        .modal {
+            position: fixed;
+            top:0; left:0;
+            width:100%; height:100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity:0;
+            transition: 0.2s;
+        }
+        .modal.active {
+            visibility: visible;
+            opacity:1;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem 2rem;
+            border-radius: 60px;
+            text-align: center;
+            animation: bounce 0.4s;
+        }
+        .modal-content i { font-size: 4rem; color: #fbbf24; margin-bottom: 12px;}
+        @keyframes bounce {
+            0% { transform: scale(0.8); opacity: 0;}
+            100% { transform: scale(1); opacity: 1;}
+        }
+        @media (max-width: 880px) { .sorteio-layout { flex-direction: column; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <a href="index.html" class="back-home"><i class="fas fa-arrow-left"></i> Voltar ao início</a>
+    <div class="sorteio-layout">
+        <div class="roleta-area">
+            <canvas id="roletaCanvas" width="500" height="500"></canvas>
+            <button id="girarBtn" class="btn-girar"><i class="fas fa-play"></i> GIRAR ROLETA</button>
+        </div>
+        <div class="form-area">
+            <h3><i class="fas fa-edit"></i> Participantes</h3>
+            <div class="form-group">
+                <textarea id="nomesInput" rows="3" placeholder="Digite um nome por linha&#10;Ex:&#10;Ana&#10;Bruno&#10;Carlos&#10;Daniela"></textarea>
+                <button id="atualizarRoleta" class="btn-add"><i class="fas fa-sync-alt"></i> Gerar Roleta</button>
+            </div>
+            <div><strong><i class="fas fa-users"></i> Lista atual:</strong></div>
+            <div id="listaNomesPreview" class="lista-nomes"></div>
+            <small><i class="fas fa-info-circle"></i> Cada linha = fatia da roleta</small>
+        </div>
+    </div>
+    <div class="historico">
+        <h3><i class="fas fa-history"></i> Histórico de Sorteios (Nomes)</h3>
+        <ul id="historicoList" class="historico-list"></ul>
+    </div>
+</div>
+<div id="modalResultado" class="modal">
+    <div class="modal-content">
+        <i class="fas fa-trophy"></i>
+        <h2>🏆 Campeão 🏆</h2>
+        <p id="modalNome" style="font-size: 2rem; font-weight: bold; margin: 10px 0;"></p>
+        <button onclick="fecharModal()" class="btn-add" style="background:#8b5cf6;">Fechar</button>
+    </div>
+</div>
+<script>
+    let canvas = document.getElementById('roletaCanvas');
+    let ctx = canvas.getContext('2d');
+    let nomes = ['Ana', 'Bruno', 'Carlos']; // default
+    let cores = ['#FFB3BA', '#B5EAD7', '#C7CEE6', '#FFDAC1', '#E0BBE4', '#FF9AA2', '#C4E0FA', '#FBC8B5'];
+    
+    function atualizarPreview() {
+        const previewDiv = document.getElementById('listaNomesPreview');
+        previewDiv.innerHTML = '';
+        nomes.forEach(n => {
+            let span = document.createElement('span');
+            span.className = 'badge-nome';
+            span.innerText = n;
+            previewDiv.appendChild(span);
+        });
+        desenharRoleta();
+    }
+
+    function desenharRoleta() {
+        if(nomes.length === 0) {
+            ctx.fillStyle = "#ccc";
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = 'black';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText("Adicione nomes", canvas.width/2-70, canvas.height/2);
+            return;
+        }
+        const total = nomes.length;
+        const anguloPorFatia = (Math.PI * 2) / total;
+        let inicioAngulo = -Math.PI/2;
+        for(let i=0;i<total;i++) {
+            let anguloFinal = inicioAngulo + anguloPorFatia;
+            ctx.beginPath();
+            ctx.fillStyle = cores[i % cores.length];
+            ctx.moveTo(canvas.width/2, canvas.height/2);
+            ctx.arc(canvas.width/2, canvas.height/2, canvas.width/2, inicioAngulo, anguloFinal);
+            ctx.fill();
+            ctx.save();
+            ctx.translate(canvas.width/2, canvas.height/2);
+            ctx.rotate(inicioAngulo + anguloPorFatia/2);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#1f2937";
+            ctx.font = "bold 16px 'Segoe UI'";
+            let texto = nomes[i];
+            let raioTexto = canvas.width * 0.35;
+            ctx.fillText(texto, raioTexto, 8);
+            ctx.restore();
+            inicioAngulo = anguloFinal;
+        }
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(canvas.width/2, canvas.height/2, canvas.width/2-3, 0, Math.PI*2);
+        ctx.stroke();
+    }
+
+    function gerarNomesDoInput() {
+        let raw = document.getElementById('nomesInput').value;
+        let linhas = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if(linhas.length === 0) {
+            alert("Adicione pelo menos um nome!");
+            return false;
+        }
+        nomes = linhas;
+        atualizarPreview();
+        return true;
+    }
+
+    let girando = false;
+    let animFrame;
+    let anguloAtual = 0;
+    let velocidade = 0;
+    let deceleracao = 0.985;
+    let paradaSuave = null;
+
+    function animarRoleta() {
+        if(!girando) return;
+        anguloAtual += velocidade;
+        velocidade *= deceleracao;
+        if(velocidade < 0.008 && girando) {
+            girando = false;
+            cancelAnimationFrame(animFrame);
+            determinarVencedor();
+            return;
+        }
+        desenharRoletaComRotacao(anguloAtual);
+        animFrame = requestAnimationFrame(animarRoleta);
+    }
+
+    function desenharRoletaComRotacao(rotacao) {
+        if(nomes.length === 0) {
+            desenharRoleta();
+            return;
+        }
+        const total = nomes.length;
+        const anguloBase = (Math.PI * 2) / total;
+        let inicioAngulo = rotacao;
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        for(let i=0;i<total;i++) {
+            let fimAngulo = inicioAngulo + anguloBase;
+            ctx.beginPath();
+            ctx.fillStyle = cores[i % cores.length];
+            ctx.moveTo(canvas.width/2, canvas.height/2);
+            ctx.arc(canvas.width/2, canvas.height/2, canvas.width/2, inicioAngulo, fimAngulo);
+            ctx.fill();
+            ctx.save();
+            ctx.translate(canvas.width/2, canvas.height/2);
+            ctx.rotate(inicioAngulo + anguloBase/2);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#1f2937";
+            ctx.font = "bold 14px 'Segoe UI'";
+            ctx.fillText(nomes[i], canvas.width*0.35, 8);
+            ctx.restore();
+            inicioAngulo = fimAngulo;
+        }
+        ctx.fillStyle = "gold";
+        ctx.beginPath();
+        ctx.moveTo(canvas.width-15, canvas.height/2-12);
+        ctx.lineTo(canvas.width, canvas.height/2);
+        ctx.lineTo(canvas.width-15, canvas.height/2+12);
+        ctx.fill();
+    }
+
+    function girarRoleta() {
+        if(nomes.length === 0) {
+            alert("Adicione nomes primeiro!");
+            return;
+        }
+        if(girando) return;
+        velocidade = Math.random() * 0.45 + 0.35;  // giro forte
+        girando = true;
+        animarRoleta();
+    }
+
+    function determinarVencedor() {
+        if(nomes.length === 0) return;
+        const anguloFinal = anguloAtual % (Math.PI*2);
+        let anguloOffset = (Math.PI*2 - (anguloFinal + Math.PI/2)) % (Math.PI*2);
+        const fatiaAngulo = (Math.PI*2)/nomes.length;
+        let indice = Math.floor(anguloOffset / fatiaAngulo) % nomes.length;
+        let vencedor = nomes[indice];
+        // modal
+        document.getElementById('modalNome').innerText = vencedor;
+        document.getElementById('modalResultado').classList.add('active');
+        // salvar historico
+        let historico = JSON.parse(localStorage.getItem('historicoNomes') || '[]');
+        historico.unshift({nome: vencedor, data: new Date().toLocaleTimeString()});
+        if(historico.length > 12) historico.pop();
+        localStorage.setItem('historicoNomes', JSON.stringify(historico));
+        exibirHistorico();
+        desenharRoleta();
+        anguloAtual = 0;
+    }
+
+    function exibirHistorico() {
+        const historicoArr = JSON.parse(localStorage.getItem('historicoNomes') || '[]');
+        const ul = document.getElementById('historicoList');
+        ul.innerHTML = '';
+        historicoArr.forEach(item => {
+            let li = document.createElement('li');
+            li.innerHTML = `<span><i class="fas fa-crown"></i> ${item.nome}</span><span>${item.data}</span>`;
+            ul.appendChild(li);
+        });
+    }
+
+    function fecharModal() {
+        document.getElementById('modalResultado').classList.remove('active');
+    }
+
+    document.getElementById('atualizarRoleta').addEventListener('click', () => {
+        if(gerarNomesDoInput()) {
+            desenharRoleta();
+        }
+    });
+    document.getElementById('girarBtn').addEventListener('click', girarRoleta);
+    window.fecharModal = fecharModal;
+
+    // inicializar
+    document.getElementById('nomesInput').value = "Ana\nBruno\nCarlos\nDaniela\nEduardo";
+    gerarNomesDoInput();
+    exibirHistorico();
+</script>
+</body>
+</html>
